@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Secrets und lokale Config
+.env
+.env.*
+!.env.example
+*.local.json
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Testdokumente mit echten Daten nie committen
+data/private/
