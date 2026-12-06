@@ -1,0 +1,12 @@
+.venv
+.idea
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.git
+.env
+Dockerfile
+.dockerignore
