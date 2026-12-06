@@ -19,7 +19,7 @@ Das Projekt ist ein Lernprojekt. Tilo soll jeden Teil im Gespräch erklären kö
 - Backend: Python 3.12+, FastAPI, uv
 - Frontend: React + TypeScript (Vite)
 - KI: Azure OpenAI (Chat + Embeddings), Azure AI Search, optional Document Intelligence
-- Hosting: Azure Container Apps, Blob Storage, PostgreSQL, Region West Europe
+- Hosting: Azure Container Apps, Blob Storage, PostgreSQL, Region Germany West Central (West Europe nimmt für neue Subscriptions keine Ressourcen an, siehe ADR 0002)
 - IaC: Bicep. CI/CD: GitHub Actions
 
 ## Struktur
