@@ -1,6 +1,7 @@
 param location string = resourceGroup().location
 param appName string = 'aidocs'
 param imageTag string
+param githubRepo string
 
 var acrName = toLower('${replace(appName, '-', '')}acr${uniqueString(resourceGroup().id)}')
 
@@ -57,6 +58,45 @@ resource acrPullAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' 
   }
 }
 
+resource githubIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${appName}-github'
+  location: location
+}
+
+resource githubFederation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: githubIdentity
+  name: 'github-main'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${githubRepo}:ref:refs/heads/main'
+    audiences: [
+      'api://AzureADTokenExchange'
+    ]
+  }
+}
+
+var acrPushRoleId = '8311e382-0749-4cb8-b61a-304f252e45ec'
+var contributorRoleId = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
+
+resource githubAcrPush 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(acr.id, githubIdentity.id, acrPushRoleId)
+  scope: acr
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPushRoleId)
+    principalId: githubIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource githubContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(resourceGroup().id, githubIdentity.id, contributorRoleId)
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', contributorRoleId)
+    principalId: githubIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
 resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${appName}-backend'
   location: location
@@ -105,3 +145,7 @@ resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
 output backendUrl string = 'https://${backendApp.properties.configuration.ingress.fqdn}'
 
 output acrLoginServer string = acr.properties.loginServer
+
+output githubClientId string = githubIdentity.properties.clientId
+output azureTenantId string = subscription().tenantId
+output azureSubscriptionId string = subscription().subscriptionId

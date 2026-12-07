@@ -13,7 +13,7 @@ Ziel ist das Verständnis von Strukturen und Funktionsweisen, nicht das Auswendi
 - Tilo übernimmt die Blöcke selbst in die Dateien und führt die Befehle selbst aus. Claude reviewt das Ergebnis und prüft es (Tests, Azure-Status).
 - Claude schreibt keine Dateien im Projekt, außer Boilerplate (Config, .gitignore, Templates) oder wenn Tilo ausdrücklich darum bittet.
 - Jede Lektion endet mit 1–2 Verständnisfragen im Stil eines Interviews.
-- Neue Erkenntnisse kommen in `docs/lernjournal.md`, Entscheidungen als ADR in `docs/adr/`.
+- Entscheidungen kommen als ADR in `docs/adr/`. Kein Lernjournal: Das Projekt steht für sich, Tilo soll es am Code selbst erklären können.
 - Sprache: Deutsch. Code, Commits und Bezeichner: Englisch.
 
 ## Stack
@@ -30,4 +30,4 @@ Ziel ist das Verständnis von Strukturen und Funktionsweisen, nicht das Auswendi
 - `frontend/` React-App
 - `infra/` Bicep-Templates
 - `eval/` Evaluation-Suite (Testfragen mit erwarteten Quellen)
-- `docs/adr/` Architecture Decision Records, `docs/lernjournal.md` Lernnotizen
+- `docs/adr/` Architecture Decision Records
