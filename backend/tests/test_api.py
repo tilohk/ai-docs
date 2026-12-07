@@ -1,19 +1,36 @@
-from fastapi.testclient import TestClient
-from backend.main import app
+PDF_BYTES = b"%PDF-1.7\n%test document\n"
 
-client = TestClient(app)
-
-def test_health():
+def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
-def test_get_document():
-    response = client.get("/documents/1")
-    assert response.status_code == 200
-    assert response.json() == {"doc_id": 1}
+def test_upload_pdf_and_list_it(client):
+    response = client.post(
+        "/documents", files={"file": ("Rechnung März.pdf", PDF_BYTES, "application/pdf")}
+    )
+    assert response.status_code == 201
+    doc = response.json()
+    assert doc["filename"] == "Rechnung März.pdf"
+    assert doc["size"] == len(PDF_BYTES)
 
-def test_invalid_doc_id():
-    response = client.get("/documents/abc")
+    listed = client.get("/documents").json()
+    assert [d["id"] for d in listed] == [doc["id"]]
+
+
+def test_reject_non_pdf(client):
+    response = client.post(
+        "/documents", files={"file": ("invoice.pdf", b"not a pdf", "application/pdf")}
+    )
+    assert response.status_code == 415
+
+
+def test_reject_too_large(client):
+    too_large = b"%PDF-" + b"0" * (10 * 1024 * 1024)
+    response = client.post("/documents", files={"file": ("big.pdf", too_large, "application/pdf")})
+    assert response.status_code == 413
+
+
+def test_upload_without_file(client):
+    response = client.post("/documents")
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["path", "doc_id"]
