@@ -2,6 +2,7 @@ param location string = resourceGroup().location
 param appName string = 'aidocs'
 param imageTag string
 param githubRepo string
+param developerPrincipalId string = ''
 
 var acrName = toLower('${replace(appName, '-', '')}acr${uniqueString(resourceGroup().id)}')
 
@@ -97,6 +98,55 @@ resource githubContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' 
   }
 }
 
+var storageName = toLower('${replace(appName, '-', '')}st${uniqueString(resourceGroup().id)}')
+
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: storageName
+  location: location
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    allowSharedKeyAccess: false
+    allowBlobPublicAccess: false
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+  }
+}
+
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource documentsContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'documents'
+}
+
+var blobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+
+resource appBlobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, appIdentity.id, blobDataContributorRoleId)
+  scope: storage
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributorRoleId)
+    principalId: appIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource developerBlobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(developerPrincipalId)) {
+  name: guid(storage.id, developerPrincipalId, blobDataContributorRoleId)
+  scope: storage
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributorRoleId)
+    principalId: developerPrincipalId
+    principalType: 'User'
+  }
+}
+
 resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${appName}-backend'
   location: location
@@ -125,6 +175,16 @@ resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: 'backend'
           image: '${acr.properties.loginServer}/backend:${imageTag}'
+          env: [
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: appIdentity.properties.clientId
+            }
+            {
+              name: 'STORAGE_ACCOUNT_URL'
+              value: storage.properties.primaryEndpoints.blob
+            }
+          ]
           resources: {
             cpu: json('0.25')
             memory: '0.5Gi'
@@ -149,3 +209,5 @@ output acrLoginServer string = acr.properties.loginServer
 output githubClientId string = githubIdentity.properties.clientId
 output azureTenantId string = subscription().tenantId
 output azureSubscriptionId string = subscription().subscriptionId
+
+output storageAccountUrl string = storage.properties.primaryEndpoints.blob
