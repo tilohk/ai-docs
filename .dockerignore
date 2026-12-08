@@ -1,0 +1,17 @@
+**/.venv
+**/node_modules
+**/dist
+**/.idea
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage
+**/.env
+.git
+.github
+.claude
+docs
+eval
+infra
+backend/tests

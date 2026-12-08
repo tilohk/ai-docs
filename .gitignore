@@ -22,3 +22,6 @@ dist/
 
 # Testdokumente mit echten Daten nie committen
 data/private/
+
+# Frontend build copied into the backend image
+backend/src/backend/static/
