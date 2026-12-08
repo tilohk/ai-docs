@@ -4,6 +4,16 @@ param imageTag string
 param githubRepo string
 param developerPrincipalId string = ''
 
+@description('Deployment type of the chat model. GlobalStandard until DataZoneStandard quota is granted, see ADR 0003.')
+@allowed([
+  'GlobalStandard'
+  'DataZoneStandard'
+])
+param chatDeploymentType string = 'GlobalStandard'
+
+@description('Region of the search service. Germany West Central had no AI Search capacity for new services on 2026-12-08, see ADR 0004.')
+param searchLocation string = 'swedencentral'
+
 var acrName = toLower('${replace(appName, '-', '')}acr${uniqueString(resourceGroup().id)}')
 
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
@@ -125,6 +135,11 @@ resource documentsContainer 'Microsoft.Storage/storageAccounts/blobServices/cont
   name: 'documents'
 }
 
+resource auditContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'audit'
+}
+
 var blobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 
 resource appBlobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
@@ -201,6 +216,71 @@ resource developerOpenAiAccess 'Microsoft.Authorization/roleAssignments@2022-04-
   }
 }
 
+resource chatDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = {
+  parent: openAi
+  name: 'gpt-4.1-mini'
+  sku: {
+    name: chatDeploymentType
+    capacity: 50
+  }
+  properties: {
+    model: {
+      format: 'OpenAI'
+      name: 'gpt-4.1-mini'
+      version: '2025-04-14'
+    }
+  }
+  dependsOn: [
+    embeddingDeployment
+  ]
+}
+
+var searchName = toLower('${appName}-search-${uniqueString(resourceGroup().id)}')
+
+resource search 'Microsoft.Search/searchServices@2025-05-01' = {
+  name: searchName
+  location: searchLocation
+  sku: {
+    name: 'free'
+  }
+  properties: {
+    disableLocalAuth: true
+    publicNetworkAccess: 'enabled'
+  }
+}
+
+var searchIndexDataContributorRoleId = '8ebe5a00-799e-43f5-93ac-243d3dce84a7'
+var searchServiceContributorRoleId = '7ca78c08-252a-4471-8644-bb5ff32d4ba0'
+
+var searchRoleIds = [
+  searchIndexDataContributorRoleId
+  searchServiceContributorRoleId
+]
+
+resource appSearchAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for roleId in searchRoleIds: {
+    name: guid(search.id, appIdentity.id, roleId)
+    scope: search
+    properties: {
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleId)
+      principalId: appIdentity.properties.principalId
+      principalType: 'ServicePrincipal'
+    }
+  }
+]
+
+resource developerSearchAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for roleId in searchRoleIds: if (!empty(developerPrincipalId)) {
+    name: guid(search.id, developerPrincipalId, roleId)
+    scope: search
+    properties: {
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleId)
+      principalId: developerPrincipalId
+      principalType: 'User'
+    }
+  }
+]
+
 resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${appName}-backend'
   location: location
@@ -246,6 +326,14 @@ resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'AZURE_OPENAI_EMBEDDING_DEPLOYMENT'
               value: embeddingDeployment.name
             }
+            {
+              name: 'AZURE_OPENAI_CHAT_DEPLOYMENT'
+              value: chatDeployment.name
+            }
+            {
+              name: 'SEARCH_ENDPOINT'
+              value: 'https://${search.name}.search.windows.net'
+            }
           ]
           resources: {
             cpu: json('0.25')
@@ -275,3 +363,5 @@ output azureSubscriptionId string = subscription().subscriptionId
 output storageAccountUrl string = storage.properties.primaryEndpoints.blob
 
 output openAiEndpoint string = openAi.properties.endpoint
+
+output searchEndpoint string = 'https://${search.name}.search.windows.net'
