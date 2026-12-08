@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from urllib.parse import quote, unquote
 
+from azure.core.exceptions import ResourceNotFoundError
 from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient, ContentSettings
 from pydantic import BaseModel
@@ -42,3 +43,9 @@ class DocumentStorage:
             )
             for blob in self._container.list_blobs(include=["metadata"])
         ]
+
+    def download(self, doc_id: str) -> bytes | None:
+        try:
+            return self._container.download_blob(f"{doc_id}.pdf").readall()
+        except ResourceNotFoundError:
+            return None

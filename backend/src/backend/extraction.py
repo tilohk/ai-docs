@@ -1,0 +1,39 @@
+from io import BytesIO
+
+from pydantic import BaseModel
+from pypdf import PdfReader
+
+
+class Page(BaseModel):
+    number: int
+    text: str
+
+
+class Chunk(BaseModel):
+    page: int
+    index: int
+    text: str
+
+
+def extract_pages(data: bytes) -> list[Page]:
+    reader = PdfReader(BytesIO(data))
+    return [
+        Page(number=number, text=page.extract_text() or "")
+        for number, page in enumerate(reader.pages, start=1)
+    ]
+
+
+def chunk_pages(pages: list[Page], size: int = 1000, overlap: int = 200) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    step = size - overlap
+    for page in pages:
+        text = " ".join(page.text.split())
+        for start in range(0, len(text), step):
+            chunks.append(
+                Chunk(
+                    page=page.number, index=len(chunks), text=text[start : start + size]
+                )
+            )
+            if start + size >= len(text):
+                break
+    return chunks
