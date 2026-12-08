@@ -1,0 +1,45 @@
+import json
+from datetime import UTC, datetime
+from typing import Any
+
+from azure.core.exceptions import ResourceExistsError, ResourceNotFoundError
+from azure.storage.blob import ContainerClient
+from pydantic import BaseModel
+
+
+class AuditEvent(BaseModel):
+    timestamp: datetime
+    event: str
+    client: str
+    details: dict[str, Any]
+
+
+class AuditLog:
+    """Append-only audit trail: one append blob per day, one JSON line per event."""
+
+    def __init__(self, container: ContainerClient) -> None:
+        self._container = container
+
+    def record(self, event: str, client: str, **details: Any) -> AuditEvent:
+        entry = AuditEvent(
+            timestamp=datetime.now(UTC), event=event, client=client, details=details
+        )
+        blob = self._container.get_blob_client(self._blob_name(entry.timestamp))
+        try:
+            blob.create_append_blob(if_none_match="*")
+        except ResourceExistsError:
+            pass
+        blob.append_block((entry.model_dump_json() + "\n").encode())
+        return entry
+
+    def recent(self, limit: int = 50) -> list[AuditEvent]:
+        blob = self._container.get_blob_client(self._blob_name(datetime.now(UTC)))
+        try:
+            lines = blob.download_blob().readall().decode().splitlines()
+        except ResourceNotFoundError:
+            return []
+        return [AuditEvent(**json.loads(line)) for line in reversed(lines[-limit:])]
+
+    @staticmethod
+    def _blob_name(moment: datetime) -> str:
+        return f"{moment:%Y/%m/%d}.jsonl"

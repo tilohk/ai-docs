@@ -1,9 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import quote, unquote
 
 from azure.core.exceptions import ResourceNotFoundError
-from azure.identity import DefaultAzureCredential
-from azure.storage.blob import BlobServiceClient, ContentSettings
+from azure.storage.blob import ContainerClient, ContentSettings
 from pydantic import BaseModel
 
 
@@ -15,9 +14,8 @@ class StoredDocument(BaseModel):
 
 
 class DocumentStorage:
-    def __init__(self, account_url: str, container: str) -> None:
-        service = BlobServiceClient(account_url, credential=DefaultAzureCredential())
-        self._container = service.get_container_client(container)
+    def __init__(self, container: ContainerClient) -> None:
+        self._container = container
 
     def upload(self, doc_id: str, filename: str, data: bytes) -> StoredDocument:
         self._container.upload_blob(
@@ -30,7 +28,7 @@ class DocumentStorage:
             id=doc_id,
             filename=filename,
             size=len(data),
-            uploaded_at=datetime.now(timezone.utc),
+            uploaded_at=datetime.now(UTC),
         )
 
     def list_documents(self) -> list[StoredDocument]:

@@ -1,3 +1,14 @@
+# Build context: repository root (docker build -f backend/Dockerfile .)
+
+# Stage 1: build the React frontend into static files
+FROM node:24-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# Stage 2: Python runtime that serves the API and the static frontend
 FROM python:3.13-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
@@ -11,11 +22,12 @@ WORKDIR /app
 RUN useradd --system --uid 1001 --no-create-home appuser \
     && chown -R appuser:appuser /app
 
-COPY --chown=appuser:appuser pyproject.toml uv.lock ./
+COPY --chown=appuser:appuser backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY --chown=appuser:appuser src ./src
-COPY --chown=appuser:appuser README.md ./
+COPY --chown=appuser:appuser backend/src ./src
+COPY --chown=appuser:appuser backend/README.md ./
+COPY --chown=appuser:appuser --from=frontend /frontend/dist ./src/backend/static
 
 RUN uv sync --frozen --no-dev
 
