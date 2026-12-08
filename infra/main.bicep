@@ -147,6 +147,60 @@ resource developerBlobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01
   }
 }
 
+var openAiName = toLower('${appName}-openai-${uniqueString(resourceGroup().id)}')
+
+resource openAi 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
+  name: openAiName
+  location: location
+  kind: 'OpenAI'
+  sku: {
+    name: 'S0'
+  }
+  properties: {
+    customSubDomainName: openAiName
+    disableLocalAuth: true
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+resource embeddingDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = {
+  parent: openAi
+  name: 'text-embedding-3-small'
+  sku: {
+    name: 'DataZoneStandard'
+    capacity: 50
+  }
+  properties: {
+    model: {
+      format: 'OpenAI'
+      name: 'text-embedding-3-small'
+      version: '1'
+    }
+  }
+}
+
+var openAiUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+
+resource appOpenAiAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(openAi.id, appIdentity.id, openAiUserRoleId)
+  scope: openAi
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', openAiUserRoleId)
+    principalId: appIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource developerOpenAiAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(developerPrincipalId)) {
+  name: guid(openAi.id, developerPrincipalId, openAiUserRoleId)
+  scope: openAi
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', openAiUserRoleId)
+    principalId: developerPrincipalId
+    principalType: 'User'
+  }
+}
+
 resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${appName}-backend'
   location: location
@@ -184,6 +238,14 @@ resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'STORAGE_ACCOUNT_URL'
               value: storage.properties.primaryEndpoints.blob
             }
+            {
+              name: 'AZURE_OPENAI_ENDPOINT'
+              value: openAi.properties.endpoint
+            }
+            {
+              name: 'AZURE_OPENAI_EMBEDDING_DEPLOYMENT'
+              value: embeddingDeployment.name
+            }
           ]
           resources: {
             cpu: json('0.25')
@@ -211,3 +273,5 @@ output azureTenantId string = subscription().tenantId
 output azureSubscriptionId string = subscription().subscriptionId
 
 output storageAccountUrl string = storage.properties.primaryEndpoints.blob
+
+output openAiEndpoint string = openAi.properties.endpoint
