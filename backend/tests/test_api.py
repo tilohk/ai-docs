@@ -74,3 +74,21 @@ def test_chunks_of_pdf_without_text(client):
     ).json()
     response = client.get(f"/documents/{doc['id']}/chunks")
     assert response.status_code == 422
+
+
+def test_search_finds_matching_page(client):
+    pdf = make_pdf(["Rechnung Nr. 4711", "Zahlungsziel 30 Tage"])
+    doc = client.post(
+        "/documents", files={"file": ("r.pdf", pdf, "application/pdf")}
+    ).json()
+
+    response = client.get(
+        f"/documents/{doc['id']}/search", params={"q": "Zahlungsziel"}
+    )
+    assert response.status_code == 200
+    assert response.json()[0]["chunk"]["page"] == 2
+
+
+def test_search_requires_query(client):
+    response = client.get("/documents/00000000-0000-0000-0000-000000000000/search")
+    assert response.status_code == 422

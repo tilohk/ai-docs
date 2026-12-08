@@ -8,6 +8,8 @@ class Settings(BaseSettings):
 
     storage_account_url: str
     storage_container: str = "documents"
+    azure_openai_endpoint: str
+    azure_openai_embedding_deployment: str = "text-embedding-3-small"
 
 
 @lru_cache

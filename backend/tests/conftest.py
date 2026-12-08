@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.main import app, get_storage
+from backend.main import app, get_embedder, get_storage
 from backend.storage import StoredDocument
 
 
@@ -30,9 +30,18 @@ class FakeStorage:
         return self.blobs.get(doc_id)
 
 
+class FakeEmbedder:
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return [
+            [text.lower().count(letter) for letter in "abcdefghijklmnopqrstuvwxyz"]
+            for text in texts
+        ]
+
+
 @pytest.fixture
 def client():
     fake = FakeStorage()
     app.dependency_overrides[get_storage] = lambda: fake
+    app.dependency_overrides[get_embedder] = FakeEmbedder
     yield TestClient(app)
     app.dependency_overrides.clear()
