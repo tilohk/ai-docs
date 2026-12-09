@@ -11,6 +11,8 @@ from backend.main import (
     app,
     get_audit_log,
     get_chat_limiter,
+    get_daily_chat_limiter,
+    get_daily_upload_limiter,
     get_embedder,
     get_generator,
     get_index,
@@ -114,6 +116,8 @@ class Fakes:
         self.audit = FakeAudit()
         self.upload_limiter = RateLimiter(max_requests=100, window_seconds=60)
         self.chat_limiter = RateLimiter(max_requests=100, window_seconds=60)
+        self.daily_upload_limiter = RateLimiter(max_requests=100, window_seconds=60)
+        self.daily_chat_limiter = RateLimiter(max_requests=100, window_seconds=60)
 
 
 @pytest.fixture
@@ -130,5 +134,9 @@ def client(fakes: Fakes):
     app.dependency_overrides[get_audit_log] = lambda: fakes.audit
     app.dependency_overrides[get_upload_limiter] = lambda: fakes.upload_limiter
     app.dependency_overrides[get_chat_limiter] = lambda: fakes.chat_limiter
+    app.dependency_overrides[get_daily_upload_limiter] = lambda: (
+        fakes.daily_upload_limiter
+    )
+    app.dependency_overrides[get_daily_chat_limiter] = lambda: fakes.daily_chat_limiter
     yield TestClient(app)
     app.dependency_overrides.clear()

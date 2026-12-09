@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     search_index_name: str = "chunks"
     chat_requests_per_10_minutes: int = 20
     uploads_per_hour: int = 10
+    chat_requests_per_day: int = 300
+    uploads_per_day: int = 30
 
 
 @lru_cache

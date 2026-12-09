@@ -160,3 +160,29 @@ def test_audit_endpoint_lists_recent_events(client):
     upload(client)
     events = client.get("/audit").json()
     assert events[0]["event"] == "document.uploaded"
+
+
+def test_forged_forwarded_for_does_not_bypass_rate_limit(client, fakes):
+    fakes.chat_limiter._max_requests = 1
+    question = {"question": "Wie hoch ist der Umsatz?"}
+    first = client.post(
+        "/chat", json=question, headers={"X-Forwarded-For": "1.1.1.1, 203.0.113.7"}
+    )
+    forged = client.post(
+        "/chat", json=question, headers={"X-Forwarded-For": "2.2.2.2, 203.0.113.7"}
+    )
+    assert first.status_code == 200
+    assert forged.status_code == 429
+
+
+def test_daily_cap_applies_across_clients(client, fakes):
+    fakes.daily_chat_limiter._max_requests = 1
+    question = {"question": "Wie hoch ist der Umsatz?"}
+    first = client.post(
+        "/chat", json=question, headers={"X-Forwarded-For": "203.0.113.1"}
+    )
+    other = client.post(
+        "/chat", json=question, headers={"X-Forwarded-For": "203.0.113.2"}
+    )
+    assert first.status_code == 200
+    assert other.status_code == 429

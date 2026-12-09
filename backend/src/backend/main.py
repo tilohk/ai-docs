@@ -20,6 +20,8 @@ from backend.storage import DocumentStorage, StoredDocument
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 STATIC_DIR = Path(__file__).parent / "static"
+DAY_SECONDS = 24 * 3600
+ALL_CLIENTS = "*"
 
 app = FastAPI(title="ai_docs", description="KI-Assistent für Finanzdokumente")
 
@@ -32,6 +34,16 @@ def get_upload_limiter() -> RateLimiter:
 @lru_cache
 def get_chat_limiter() -> RateLimiter:
     return RateLimiter(get_settings().chat_requests_per_10_minutes, window_seconds=600)
+
+
+@lru_cache
+def get_daily_upload_limiter() -> RateLimiter:
+    return RateLimiter(get_settings().uploads_per_day, window_seconds=DAY_SECONDS)
+
+
+@lru_cache
+def get_daily_chat_limiter() -> RateLimiter:
+    return RateLimiter(get_settings().chat_requests_per_day, window_seconds=DAY_SECONDS)
 
 
 @lru_cache
@@ -97,13 +109,29 @@ IndexDep = Annotated[ChunkIndex, Depends(get_index)]
 AuditDep = Annotated[AuditLog, Depends(get_audit_log)]
 UploadLimiterDep = Annotated[RateLimiter, Depends(get_upload_limiter)]
 ChatLimiterDep = Annotated[RateLimiter, Depends(get_chat_limiter)]
+DailyUploadLimiterDep = Annotated[RateLimiter, Depends(get_daily_upload_limiter)]
+DailyChatLimiterDep = Annotated[RateLimiter, Depends(get_daily_chat_limiter)]
 
 
 def client_id(request: Request) -> str:
+    """The caller's IP as the Container Apps ingress saw it.
+
+    The ingress appends the address it received the request from to
+    X-Forwarded-For. Earlier entries come from the caller and can be forged,
+    so only the last one is trusted.
+    """
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        return forwarded.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"
+
+
+def enforce_limits(
+    client: str, per_client: RateLimiter, daily: RateLimiter, message: str
+) -> None:
+    """Per-client limit first, then a cap across all clients that bounds daily cost."""
+    if not per_client.allow(client) or not daily.allow(ALL_CLIENTS):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, message)
 
 
 def chunks_from_pdf(data: bytes) -> list[Chunk]:
@@ -134,10 +162,10 @@ def upload_document(
     index: IndexDep,
     audit: AuditDep,
     limiter: UploadLimiterDep,
+    daily_limiter: DailyUploadLimiterDep,
 ) -> StoredDocument:
     client = client_id(request)
-    if not limiter.allow(client):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many uploads")
+    enforce_limits(client, limiter, daily_limiter, "Too many uploads")
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "File larger than 10 MB")
@@ -227,10 +255,10 @@ def chat(
     generator: GeneratorDep,
     audit: AuditDep,
     limiter: ChatLimiterDep,
+    daily_limiter: DailyChatLimiterDep,
 ) -> Answer:
     client = client_id(request)
-    if not limiter.allow(client):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many questions")
+    enforce_limits(client, limiter, daily_limiter, "Too many questions")
     document_id = str(body.document_id) if body.document_id else None
     vector = embedder.embed([body.question])[0]
     results = index.search(body.question, vector, document_id=document_id)
