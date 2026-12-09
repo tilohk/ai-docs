@@ -186,3 +186,11 @@ def test_daily_cap_applies_across_clients(client, fakes):
     )
     assert first.status_code == 200
     assert other.status_code == 429
+
+
+def test_audit_endpoint_masks_client_ip(client, fakes):
+    question = {"question": "Wie hoch ist der Umsatz?"}
+    client.post("/chat", json=question, headers={"X-Forwarded-For": "203.0.113.7"})
+    events = client.get("/audit").json()
+    assert events[0]["client"] == "203.0.x.x"
+    assert fakes.audit.events[-1].client == "203.0.113.7"

@@ -1,3 +1,4 @@
+import ipaddress
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -12,6 +13,23 @@ class AuditEvent(BaseModel):
     event: str
     client: str
     details: dict[str, Any]
+
+
+def mask_client(client: str) -> str:
+    """Shorten an IP for public display; the stored log keeps the full address.
+
+    IPv4 keeps the first two octets, IPv6 the first three groups (the /48 site
+    prefix). Anything else is not shown at all.
+    """
+    try:
+        address = ipaddress.ip_address(client)
+    except ValueError:
+        return "anonymous"
+    if address.version == 4:
+        first, second, *_ = str(address).split(".")
+        return f"{first}.{second}.x.x"
+    groups = address.exploded.split(":")[:3]
+    return ":".join(group.lstrip("0") or "0" for group in groups) + ":…"
 
 
 class AuditLog:

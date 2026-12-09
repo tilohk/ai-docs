@@ -21,3 +21,4 @@ Wir nehmen Option 3, weil sie ohne weiteren Dienst auskommt und das Anhängen be
 
 Leichter: kein zusätzlicher Dienst, einfache Auswertung (JSON Lines), Anzeige der letzten Ereignisse in der Oberfläche.
 Schwerer: Wer die Data-Contributor-Rolle hat, kann einen Tages-Blob als Ganzes löschen. Für echte Revisionssicherheit (GoBD) wäre eine Immutability Policy (WORM) auf dem Container der nächste Schritt; Abfragen über viele Tage erfordern einen Export, z. B. nach Log Analytics.
+Datenschutz: Das Log speichert die vollständige IP-Adresse des Aufrufers, denn ohne sie lässt sich ein Vorgang nicht zuordnen. Die öffentliche Ansicht (`GET /audit`) kürzt sie auf IPv4 /16 bzw. IPv6 /48, weil IP-Adressen personenbezogene Daten sind.

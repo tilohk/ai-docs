@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, UploadFile,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from backend.audit import AuditEvent, AuditLog
+from backend.audit import AuditEvent, AuditLog, mask_client
 from backend.config import get_settings
 from backend.embeddings import Embedder, create_openai_client
 from backend.extraction import Chunk, InvalidPdfError, chunk_pages, extract_pages
@@ -277,7 +277,11 @@ def chat(
 
 @app.get("/audit")
 def recent_audit_events(audit: AuditDep) -> list[AuditEvent]:
-    return audit.recent()
+    """Public view of the audit trail, with client IPs shortened (personal data)."""
+    return [
+        event.model_copy(update={"client": mask_client(event.client)})
+        for event in audit.recent()
+    ]
 
 
 if STATIC_DIR.is_dir():
