@@ -41,6 +41,8 @@ export function Documents({ documents, selectedId, onSelect, onUploaded }: Props
       <label className={`upload ${uploading ? "busy" : ""}`}>
         <input
           ref={input}
+          id="pdf-upload"
+          name="pdf"
           type="file"
           accept="application/pdf"
           disabled={uploading}

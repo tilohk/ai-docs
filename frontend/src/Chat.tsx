@@ -127,6 +127,9 @@ export function Chat({ scopeLabel, documentId }: Props) {
 
       <form onSubmit={submit} className="ask">
         <input
+          id="question"
+          name="question"
+          autoComplete="off"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="z. B. Wie hoch ist der Jahresüberschuss?"
