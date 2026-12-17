@@ -2,8 +2,8 @@
 
 PDFs hochladen, Fragen stellen, Antworten **nur aus den Dokumenten** und **mit Seitenangabe** bekommen. Gebaut auf Azure, ohne einen einzigen API-Key, mit Audit-Log, Schutz gegen Prompt-Injection und einer Eval-Suite, die die Antwortqualität misst.
 
-**Live-Demo:** https://aidocs-backend.blackforest-88e0b3dd.germanywestcentral.azurecontainerapps.io
-(fiktive Beispieldokumente; der erste Aufruf kann wegen Scale-to-Zero einige Sekunden dauern)
+**Live-Demo:** offline seit 17.12.2026. Die Azure-Ressourcen sind gelöscht, der Code bleibt als Showcase im Repo.
+(Die Demo lief mit fiktiven Beispieldokumenten. Für einen eigenen Betrieb siehe Setup und Deployment unten.)
 
 ## Was die App kann
 
